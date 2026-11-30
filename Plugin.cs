@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.IO;
-using BepInEx;
+﻿using BepInEx;
 using BepInEx.Bootstrap;
 using HarmonyLib;
 using MTM101BaldAPI;
@@ -9,16 +7,19 @@ using MTM101BaldAPI.OBJImporter;
 using MTM101BaldAPI.Registers;
 using NewPlusDecorations.Components;
 using NewPlusDecorations.Patches;
-using PixelInternalAPI.Classes;
-using PixelInternalAPI.Extensions;
 using PlusLevelStudio;
 using PlusStudioLevelLoader;
+using System.Collections;
+using System.IO;
 using UnityEngine;
+using static NewPlusDecorations.ReplacementScripts;
+//using PixelInternalAPI.Classes;
+//using PixelInternalAPI.Extensions;
+using TextureExtensions = NewPlusDecorations.TextureExtensions;
 
 namespace NewPlusDecorations
 {
 	[BepInPlugin(guid_DecorationsPlus, PluginInfo.PLUGIN_NAME, PluginInfo.PLUGIN_VERSION)]
-	[BepInDependency(guid_PixelIntAPI, BepInDependency.DependencyFlags.HardDependency)]
 	[BepInDependency(guid_Mtm101API, BepInDependency.DependencyFlags.HardDependency)] // let's not forget this
 	[BepInDependency(guid_LevelLoader, BepInDependency.DependencyFlags.HardDependency)]
 	[BepInDependency(guid_LevelStudio, BepInDependency.DependencyFlags.SoftDependency)]
@@ -37,8 +38,8 @@ namespace NewPlusDecorations
 			path = AssetLoader.GetModPath(this);
 			var h = new Harmony(guid_DecorationsPlus);
 			h.PatchAllConditionals();
-
-			LoadingEvents.RegisterOnAssetsLoaded(Info, Load(), LoadingEventOrder.Pre);
+            
+            LoadingEvents.RegisterOnAssetsLoaded(Info, Load(), LoadingEventOrder.Pre);
 			LoadingEvents.RegisterOnAssetsLoaded(Info, PostLoad, LoadingEventOrder.Post);
 
 			AssetLoader.LoadLocalizationFolder(Path.Combine(path, "Language", "English"), Language.English);
@@ -62,11 +63,26 @@ namespace NewPlusDecorations
 			bool hasEditor = Chainloader.PluginInfos.ContainsKey(guid_LevelStudio);
 			yield return loadSteps + (hasEditor ? 1 : 0);
 
-			yield return "Loading planes...";
+            var baseSprite = new GameObject("SpriteBillBoard").AddComponent<SpriteRenderer>();
+            baseSprite.material = GenericExtensions.FindResourceObjectByName<Material>("SpriteStandard_Billboard");
+            baseSprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            baseSprite.receiveShadows = false;
+            baseSprite.gameObject.layer = LayerStorage.billboardLayer;
+            baseSprite.gameObject.ConvertToPrefab(true);
+            ObjectCreationExtensions._billboardprefab = baseSprite;
+            baseSprite = new GameObject("SpriteNoBillBoard").AddComponent<SpriteRenderer>();
+            baseSprite.material = GenericExtensions.FindResourceObjectByName<Material>("SpriteStandard_NoBillboard");
+            baseSprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            baseSprite.receiveShadows = false;
+            baseSprite.gameObject.layer = LayerStorage.billboardLayer;
+            baseSprite.gameObject.ConvertToPrefab(true);
+            ObjectCreationExtensions._nonbillboardprefab = baseSprite;
+
+            yield return "Loading planes...";
 			var basePlane = GameObject.CreatePrimitive(PrimitiveType.Quad);
 			var renderer = basePlane.GetComponent<MeshRenderer>();
 			renderer.material = GenericExtensions.FindResourceObjectByName<Material>("TileBase");
-			basePlane.transform.localScale = Vector3.one * LayerStorage.TileBaseOffset; // Gives the tile size
+			basePlane.transform.localScale = Vector3.one * ReplacementScripts.LayerStorage.TileBaseOffset; // Gives the tile size
 			basePlane.name = "PlaneTemplate";
 			renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 			renderer.receiveShadows = false;
@@ -96,7 +112,7 @@ namespace NewPlusDecorations
 			darkWood.name = "Times_darkWood";
 			var shelf = new GameObject("ClosetShelf")
 			{
-				layer = LayerStorage.ignoreRaycast
+				layer = ReplacementScripts.LayerStorage.ignoreRaycast
 			};
 			shelf.AddBoxCollider(Vector3.zero, new(4f, 10f, 15f), false);
 			shelf.AddNavObstacle(new(4.2f, 10f, 16.3f));
@@ -123,10 +139,10 @@ namespace NewPlusDecorations
 			yield return "Adding columns...";
 			// Some cool decorations
 
-			AddColumn("BigColumn", new(3f, LayerStorage.TileBaseOffset));
-			AddColumn("MediumColumn", new(2f, LayerStorage.TileBaseOffset));
-			AddColumn("SmallColumn", new(1f, LayerStorage.TileBaseOffset));
-			AddColumn("ThinColumn", new(0.35f, LayerStorage.TileBaseOffset));
+			AddColumn("BigColumn", new(3f, ReplacementScripts.LayerStorage.TileBaseOffset));
+			AddColumn("MediumColumn", new(2f, ReplacementScripts.LayerStorage.TileBaseOffset));
+			AddColumn("SmallColumn", new(1f, ReplacementScripts.LayerStorage.TileBaseOffset));
+			AddColumn("ThinColumn", new(0.35f, ReplacementScripts.LayerStorage.TileBaseOffset));
 
 
 			Column AddColumn(string name, Vector2 size)
@@ -162,7 +178,7 @@ namespace NewPlusDecorations
 			renderers = new Renderer[6];
 			rendIdx = 0;
 
-			var closet = new GameObject("Closet") { layer = LayerStorage.ignoreRaycast };
+			var closet = new GameObject("Closet") { layer = ReplacementScripts.LayerStorage.ignoreRaycast };
 			closet.AddBoxCollider(Vector3.up * 5f, new(7.2f, 10f, 7.2f), true);
 			closet.AddNavObstacle(new(5f, 10f, 5f));
 			AddObjectToEditor(closet);
@@ -174,7 +190,7 @@ namespace NewPlusDecorations
 			CreateCube("ClosetTop", closetTexture, false, closet.transform, Vector3.up * 7f, new(7f, 1f, 5f)).GetComponent<BoxCollider>().size = new(1f, 3f, 1f);
 			CreateCube("ClosetBack", closetTexture, false, closet.transform, (Vector3.back + Vector3.up) * 3f, new(7f, 9f, 1f));
 
-			var spriteObj = ObjectCreationExtensions.CreateSpriteBillboard(closetDoorTexture[0], false).AddSpriteHolder(out var sprite, 0f, LayerStorage.iClickableLayer);
+			var spriteObj = ObjectCreationExtensions.CreateSpriteBillboard(closetDoorTexture[0], false).AddSpriteHolder(out var sprite, 0f, ReplacementScripts.LayerStorage.iClickableLayer);
 			sprite.name = "ClosetDoorTex";
 			renderers[5] = sprite;
 
@@ -208,7 +224,7 @@ namespace NewPlusDecorations
 
 				var couch = new GameObject(couchName)
 				{
-					layer = LayerStorage.iClickableLayer
+					layer = ReplacementScripts.LayerStorage.iClickableLayer
 				};
 
 				couch.AddBoxCollider(Vector3.zero, new(4f, 10f, 4f), true);
@@ -271,7 +287,7 @@ namespace NewPlusDecorations
 
 			shelf = new GameObject("WallShelf")
 			{
-				layer = LayerStorage.ignoreRaycast
+				layer = ReplacementScripts.LayerStorage.ignoreRaycast
 			};
 			shelf.AddNavObstacle(new(9.5f, 2.5f, 4.5f));
 			shelf.AddBoxCollider(new(0f, 3f, -2.25f), new(9f, 0.8f, 4f), true);
@@ -289,7 +305,7 @@ namespace NewPlusDecorations
 			rendIdx = 0;
 			shelf = new GameObject("LongOfficeTable")
 			{
-				layer = LayerStorage.ignoreRaycast
+				layer = ReplacementScripts.LayerStorage.ignoreRaycast
 			};
 			shelf.AddNavObstacle(new(22f, 10f, 6.5f));
 			shelf.AddBoxCollider(Vector3.zero, new(21f, 2f, 6f), false);
@@ -303,7 +319,7 @@ namespace NewPlusDecorations
 
 			yield return "Loading the Slide obj...";
 			var slide = SetupObjCollisionAndScale(LoadObjFile("Slide"), new(15f, 10f, 4.5f), 0.25f, addMeshCollider: false);
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide.AddBoxCollider(Vector3.up * 5f, new(14f, 5f, 5.55f), false);
 			slide.name = "Slide";
 			AddObjectToEditor(slide);
@@ -311,22 +327,22 @@ namespace NewPlusDecorations
 			yield return "Loading the MonkeyBars obj...";
 			slide = SetupObjCollisionAndScale(LoadObjFile("monkeyBars"), default, 0.25f, addMeshCollider: false);
 
-			AddAdditionalCollider(slide.transform, LayerStorage.ignoreRaycast, new(1f, 5f, 1.5f), new(4.5f, 5f, 0f), new(3.85f, 10f, 2.5f), Vector3.right * 4.5f);
-			AddAdditionalCollider(slide.transform, LayerStorage.ignoreRaycast, new(1f, 5f, 1.5f), new(-4.25f, 5f, 0f), new(3.85f, 10f, 2.5f), Vector3.left * 4.5f);
+			AddAdditionalCollider(slide.transform, ReplacementScripts.LayerStorage.ignoreRaycast, new(1f, 5f, 1.5f), new(4.5f, 5f, 0f), new(3.85f, 10f, 2.5f), Vector3.right * 4.5f);
+			AddAdditionalCollider(slide.transform, ReplacementScripts.LayerStorage.ignoreRaycast, new(1f, 5f, 1.5f), new(-4.25f, 5f, 0f), new(3.85f, 10f, 2.5f), Vector3.left * 4.5f);
 
 			slide.name = "Monkeybars";
 			AddObjectToEditor(slide);
 
 			yield return "Loading the Seesaw obj...";
 			slide = SetupObjCollisionAndScale(LoadObjFile("Seesaw"), new(15.85f, 10f, 4.5f), 0.35f, addMeshCollider: false);
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide.AddBoxCollider(Vector3.up * 5f, new(14f, 5f, 3f), false);
 			slide.name = "Seesaw";
 			AddObjectToEditor(slide);
 
 			yield return "Loading the DinnerTable obj";
 			slide = SetupObjCollisionAndScale(LoadObjFile("DinnerTable"), default, 1f, addMeshCollider: false);
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide.AddBoxCollider(Vector3.up * 5f, new(12f, 10f, 4f), false);
 			slide.AddNavObstacle(Vector3.up * 5f, new(12.5f, 10f, 4.5f));
 			slide.name = "DinnerTable";
@@ -334,7 +350,7 @@ namespace NewPlusDecorations
 
 			yield return "Loading the DinnerSeat obj";
 			slide = SetupObjCollisionAndScale(LoadObjFile("DinnerSeat"), default, 1f, addMeshCollider: false);
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide.AddBoxCollider(Vector3.up * 5f, new(12f, 10f, 4f), false);
 			slide.AddChildBlockRaycast(new(0f, 5f, -1.2f), new(12f, 10f, 1.7f));
 			slide.AddNavObstacle(Vector3.up * 5f, new(12.5f, 10f, 4.5f));
@@ -349,7 +365,7 @@ namespace NewPlusDecorations
 			AddObjectToEditor(slide);
 
 			yield return "Loading the Prison Bar obj";
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide = SetupObjCollisionAndScale(LoadObjFile("PrisonBar"), default, 1f, addMeshCollider: false);
 			slide.AddBoxCollider(Vector3.up * 5f, new(10f, 10f, 1f), false);
 			slide.AddNavObstacle(Vector3.up * 5f, new(10f, 10f, 1.5f));
@@ -357,14 +373,14 @@ namespace NewPlusDecorations
 			AddObjectToEditor(slide);
 
 			yield return "Loading the DinnerWoodenTable obj";
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide = SetupObjCollisionAndScale(LoadObjFile("DinnerWoodenTable"), default, 1f);
 			slide.AddNavObstacle(Vector3.up * 5f, new(10f, 22f, 10f)).shape = UnityEngine.AI.NavMeshObstacleShape.Capsule;
 			slide.name = "DinnerWoodenTable";
 			AddObjectToEditor(slide);
 
 			yield return "Loading the HalfShelf obj";
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide = SetupObjCollisionAndScale(LoadObjFile("HalfShelf"), default, 1f, addMeshCollider: false);
 			slide.AddBoxCollider(Vector3.up * 2.5f, new(7f, 5f, 3f), false);
 			slide.AddNavObstacle(Vector3.up * 2.5f, new(7.5f, 5f, 3.5f));
@@ -372,7 +388,7 @@ namespace NewPlusDecorations
 			AddObjectToEditor(slide);
 
 			yield return "Loading the Pallet obj";
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide = SetupObjCollisionAndScale(LoadObjFile("Pallet"), default, 1f, addMeshCollider: false);
 			slide.AddBoxCollider(Vector3.up * 1.5f, new(9f, 3f, 9f), false);
 			slide.AddNavObstacle(Vector3.up * 1.5f, new(9.5f, 3f, 9.5f));
@@ -381,7 +397,7 @@ namespace NewPlusDecorations
 
 			yield return "Loading the Planter obj";
 			slide = SetupObjCollisionAndScale(LoadObjFile("Planter"), default, 1f, addMeshCollider: false);
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide.AddBoxCollider(Vector3.up * 2f, new(10f, 4f, 10f), false);
 			slide.AddNavObstacle(Vector3.up * 5f, new(10.5f, 10f, 10.5f));
 			slide.name = "Planter";
@@ -405,7 +421,7 @@ namespace NewPlusDecorations
 			yield return "Loading the Swingset obj...";
 			slide = SetupObjCollisionAndScale(LoadObjFile("Swingset"), new(15f, 10f, 4.5f), 0.3f, addMeshCollider: false);
 
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide.AddBoxCollider(Vector3.up * 5f, new(8.85f, 5f, 5f), false);
 
 			slide.name = "Swingset";
@@ -414,7 +430,7 @@ namespace NewPlusDecorations
 			yield return "Loading the Metal Chair obj...";
 			slide = SetupObjCollisionAndScale(LoadObjFile("MetalChair"), new(2f, 10f, 2f), 1f, addMeshCollider: false);
 
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide.AddBoxCollider(Vector3.up * 5f, new(1.75f, 5f, 1.75f), false);
 
 			slide.name = "MetalChair";
@@ -423,7 +439,7 @@ namespace NewPlusDecorations
 			yield return "Loading the Metal Desk obj...";
 			slide = SetupObjCollisionAndScale(LoadObjFile("MetalDesk"), new(12f, 10f, 4.5f), 1f, addMeshCollider: false);
 
-			slide.layer = LayerStorage.ignoreRaycast;
+			slide.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 			slide.AddBoxCollider(Vector3.up * 5f, new(11f, 5f, 4f), false);
 
 			slide.name = "MetalDesk";
@@ -458,7 +474,7 @@ namespace NewPlusDecorations
 
 			var bush = AddDecorationWithHolder("PlaygroundBush", "bush.png", 20f, Vector3.up * 3.5f);
 			bush.gameObject.AddBoxCollider(Vector3.up * 5f, new(3f, 5f, 3f), true);
-			bush.gameObject.layer = LayerStorage.iClickableLayer;
+			bush.gameObject.layer = ReplacementScripts.LayerStorage.iClickableLayer;
 
 			var bushObj = bush.gameObject.AddComponent<Bush>();
 			bushObj.audMan = bush.gameObject.CreatePropagatedAudioManager(45f, 70f);
@@ -499,7 +515,7 @@ namespace NewPlusDecorations
 
 				var birdTrigger = new GameObject(name + "_Trigger")
 				{
-					layer = LayerStorage.ignoreRaycast
+					layer = ReplacementScripts.LayerStorage.ignoreRaycast
 				};
 
 				birdTrigger.transform.SetParent(birdObj.transform);
@@ -536,10 +552,10 @@ namespace NewPlusDecorations
 
 				var newStudentObj = newStudent.gameObject;
 				newStudentObj.name += "_Object";
-				newStudentObj.layer = LayerStorage.ignoreRaycast;
+				newStudentObj.layer = ReplacementScripts.LayerStorage.ignoreRaycast;
 				var studentVisual = newStudent.spriteRenderer[0].sprite;
 
-				newStudent.spriteRenderer[0].gameObject.layer = LayerStorage.billboardLayer;
+				newStudent.spriteRenderer[0].gameObject.layer = ReplacementScripts.LayerStorage.billboardLayer;
 				newStudent.spriteBase.layer = 0;
 
 				// No npc component, just a sole student

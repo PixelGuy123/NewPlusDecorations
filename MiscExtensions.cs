@@ -1,8 +1,7 @@
 ﻿using System.Collections.Generic;
 using HarmonyLib;
 using MTM101BaldAPI.Registers;
-using PixelInternalAPI.Classes;
-using PixelInternalAPI.Extensions;
+
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -79,7 +78,7 @@ namespace NewPlusDecorations
 
 		internal static GameObject IgnoreRaycast(this GameObject obj)
 		{
-			obj.layer = LayerStorage.ignoreRaycast;
+			obj.layer =ReplacementScripts.LayerStorage.ignoreRaycast;
 			return obj;
 		}
 
